@@ -1,38 +1,72 @@
 # A home for things I build.
 
 Personal apps, game-night tools, and the infrastructure that keeps them running.
-Built and maintained by [Ryan Chen](https://uuchen.dev).
+Built and maintained by [Ryan Chen (Yu You Chen)](https://uuchen.dev).
 
-[Explore the sites](https://landing.uuchen.dev) · [Personal website](https://uuchen.dev)
+**[Explore the homelab](https://landing.uuchen.dev)** · **[Personal website](https://uuchen.dev)**
+
+[Explore the interactive architecture map](https://landing.uuchen.dev/#architecture):
+filter the stack by category and select a component to see how it works.
+If the server is offline, [read the same architecture and component explanations on GitHub](https://github.com/ryanyychen-home/k3s-server-landing#architecture).
 
 ## The projects
 
 | Project | What it does | Explore |
 | --- | --- | --- |
-| **Pei了U來 麻將館** | A mobile-friendly mahjong tracker for session results, player rankings, trends, and settling up with friends. | [Open app](https://mahjong.uuchen.dev) · [Source](https://github.com/ryanyychen-home/mahjong-tracker) |
+| **Mahjong Tracker · Pei了U來 麻將館** | A mobile-friendly mahjong tracker for session results, player rankings, trends, and settling up with friends. | [Open app](https://mahjong.uuchen.dev) · [Source](https://github.com/ryanyychen-home/mahjong-tracker) |
 | **RangeLab** | A six-max poker training app with interactive hand scenarios and decision feedback. Under active development. | [Source](https://github.com/ryanyychen-home/poker-gto-trainer) |
-| **The landing page** | A front door to the apps and the platform behind them. | [Visit](https://landing.uuchen.dev) · [Source](https://github.com/ryanyychen-home/k3s-server-landing) |
+| **The landing page** | A hub for hosted apps, with a filterable architecture diagram and clickable component explanations. | [Visit](https://landing.uuchen.dev) · [Source and architecture notes](https://github.com/ryanyychen-home/k3s-server-landing) |
 
 ## Behind the apps
 
-The platform runs on **K3s on an OVHcloud server**, with configuration managed in Git.
+The platform runs on a **single-node K3s cluster on an Ubuntu VPS on OVH Cloud**,
+with configuration managed in Git. Cloudflare Tunnel brings HTTPS requests to
+internal Traefik ingress, which routes them to the right application.
+
+GitHub Actions builds application images and publishes them to GitHub Container
+Registry (GHCR), then commits the image version to the application's manifests.
 Terraform bootstraps Argo CD, which keeps the platform and applications in sync
-with their declared configuration. Cloudflare Tunnel brings web traffic to
-Traefik, which routes requests to the right application.
+with their declared configuration.
+
+Prometheus collects server, container, Kubernetes, Traefik, Cloudflare connector,
+and Mahjong application metrics every 60 seconds. Grafana turns those measurements
+into VM Overview and Mahjong Tracker dashboards. The monitoring interfaces and
+Argo CD require Cloudflare Access; they are owner-only tools.
 
 ```mermaid
 flowchart LR
-    Visitor[Web visitors] --> Cloudflare[Cloudflare Tunnel]
-    Cloudflare --> Traefik[Traefik]
-    Traefik --> Apps[Apps on K3s]
-    Git[Git repositories] --> Argo[Argo CD]
-    Argo --> Apps
+    Visitor[Web visitors] -->|HTTPS| Tunnel[Cloudflare Tunnel]
+    Tunnel -->|Requests| Traefik[Traefik]
+    Traefik -->|Service routing| Apps[Landing page and Mahjong]
+
+    Git[Git repositories] --> Actions[GitHub Actions]
+    Actions -->|Container images| GHCR[GHCR]
+    Actions -->|Commit image version| Git
+    GHCR -->|Referenced images| K3s[K3s on Ubuntu]
+    Git -->|Desired configuration| Argo[Argo CD]
+    Terraform[Terraform] -->|Bootstrap| Argo
+    Argo -->|Reconcile| K3s
+    K3s -->|Run workloads| Apps
+
+    K3s -->|Host and cluster metrics| Prometheus[Prometheus]
+    Apps -->|Mahjong application metrics| Prometheus
+    Traefik -->|Ingress metrics| Prometheus
+    Tunnel -->|Connector metrics| Prometheus
+    Prometheus -->|Query results| Grafana[Grafana dashboards]
 ```
+
+Monitoring arrows show **data flow**: sources → Prometheus → Grafana.
+Prometheus initiates the HTTP scrapes, and Grafana initiates queries to Prometheus.
+Crossing lines are separate connections; components are the junctions.
 
 | Repository | Purpose |
 | --- | --- |
-| [k3s-server](https://github.com/ryanyychen-home/k3s-server) | Cluster configuration, platform components, Terraform bootstrap, and Argo CD applications. |
+| [k3s-server](https://github.com/ryanyychen-home/k3s-server) | Cluster configuration, Terraform bootstrap, Argo CD applications, ingress, and Prometheus/Grafana monitoring. |
 | [k8s-manifest-template](https://github.com/ryanyychen-home/k8s-manifest-template) | A reusable starting point for deploying containerized web apps to the cluster. |
+
+See the [monitoring guide](https://github.com/ryanyychen-home/k3s-server/blob/main/docs/monitoring.md)
+for collected metrics, dashboards, retention, and access details.
+The personal website at [uuchen.dev](https://uuchen.dev) is hosted separately from this cluster.
 
 ## Built to learn. Made to use.
 

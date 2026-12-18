@@ -14,7 +14,9 @@ If the server is offline, [read the same architecture and component explanations
 | Project | What it does | Explore |
 | --- | --- | --- |
 | **Mahjong Tracker · Pei了U來 麻將館** | A mobile-friendly mahjong tracker for session results, player rankings, trends, and settling up with friends. | [Open app](https://mahjong.uuchen.dev) · [Source](https://github.com/ryanyychen-home/mahjong-tracker) |
-| **RangeLab** | A six-max poker training app with interactive hand scenarios and decision feedback. Under active development. | [Source](https://github.com/ryanyychen-home/poker-gto-trainer) |
+| **RangeLab** | Browser-based Hold’em practice with simulated six-player hands, preflop chart drills, and precomputed heads-up solver decisions with strategy and EV feedback. | [Open app](https://poker.uuchen.dev) · [Source](https://github.com/ryanyychen-home/poker-gto-trainer) |
+| **re.fmt** | Image format conversion, batch processing, ZIP downloads, and app icon exports. Uploaded originals expire automatically; converted files are removed after download or expiration. | [Open app](https://reformat.uuchen.dev) · [Source](https://github.com/ryanyychen-home/reformat) |
+| **Card Wallet** | A private tracker for credit cards, benefits, statement transactions, and spending, with a read-only public preview using fictional data. | [Try the preview](https://cards.uuchen.dev/preview/) |
 | **The landing page** | A hub for hosted apps, with a filterable architecture diagram and clickable component explanations. | [Visit](https://landing.uuchen.dev) · [Source and architecture notes](https://github.com/ryanyychen-home/k3s-server-landing) |
 
 ## Behind the apps
@@ -24,24 +26,27 @@ with configuration managed in Git. Cloudflare Tunnel brings HTTPS requests to
 internal Traefik ingress, which routes them to the right application.
 
 GitHub Actions builds application images and publishes them to GitHub Container
-Registry (GHCR), then commits the image version to the application's manifests.
+Registry (GHCR), then commits the image reference to the application's manifests.
 Terraform bootstraps Argo CD, which keeps the platform and applications in sync
-with their declared configuration.
+with their declared configuration. Host setup and K3s installation and upgrades
+are managed separately.
 
 Prometheus collects server, container, Kubernetes, Traefik, Cloudflare connector,
-and Mahjong application metrics every 60 seconds. Grafana turns those measurements
-into VM Overview and Mahjong Tracker dashboards. The monitoring interfaces and
-Argo CD require Cloudflare Access; they are owner-only tools.
+and application metrics every 60 seconds. Grafana provides VM Overview, Mahjong
+Tracker, RangeLab, and Card Wallet dashboards. Application dashboards share health,
+origin traffic, latency, and resource panels, with app-specific metrics below them.
+The monitoring interfaces and Argo CD require Cloudflare Access; they are owner-only
+tools. Alert notifications are not configured.
 
 ```mermaid
 flowchart LR
     Visitor[Web visitors] -->|HTTPS| Tunnel[Cloudflare Tunnel]
     Tunnel -->|Requests| Traefik[Traefik]
-    Traefik -->|Service routing| Apps[Landing page and Mahjong]
+    Traefik -->|Service routing| Apps[Hosted applications]
 
     Git[Git repositories] --> Actions[GitHub Actions]
     Actions -->|Container images| GHCR[GHCR]
-    Actions -->|Commit image version| Git
+    Actions -->|Commit image reference| Git
     GHCR -->|Referenced images| K3s[K3s on Ubuntu]
     Git -->|Desired configuration| Argo[Argo CD]
     Terraform[Terraform] -->|Bootstrap| Argo
@@ -49,7 +54,7 @@ flowchart LR
     K3s -->|Run workloads| Apps
 
     K3s -->|Host and cluster metrics| Prometheus[Prometheus]
-    Apps -->|Mahjong application metrics| Prometheus
+    Apps -->|Application metrics| Prometheus
     Traefik -->|Ingress metrics| Prometheus
     Tunnel -->|Connector metrics| Prometheus
     Prometheus -->|Query results| Grafana[Grafana dashboards]
